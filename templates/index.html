@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Система подбора курсов для преподавателей</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .course-card {
+            transition: transform 0.2s;
+        }
+        .course-card:hover {
+            transform: translateY(-2px);
+        }
+        .completed {
+            border-left: 4px solid #28a745;
+        }
+        .not-completed {
+            border-left: 4px solid #dc3545;
+        }
+        .competency-badge {
+            margin: 2px;
+        }
+        .analysis-section {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .loading {
+            display: none;
+        }
+        .teacher-profile {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <header class="bg-primary text-white py-4 mb-4">
+            <div class="container">
+                <h1 class="display-4"><i class="fas fa-graduation-cap"></i> Система подбора курсов</h1>
+                <p class="lead">Анализ компетенций и рекомендации для преподавателей</p>
+            </div>
+        </header>
+
+        <div class="container">
+            <!-- Информация о преподавателе -->
+            <div class="row mb-4">
+                <div class="col-md-12">
+                    <div class="card">
+                        <div class="card-header bg-info text-white">
+                            <h3><i class="fas fa-user"></i> Профиль преподавателя</h3>
+                        </div>
+                        <div class="card-body">
+                            <h4>{{ teacher.name }}</h4>
+                            <p class="text-muted">{{ teacher.department }}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Курсы преподавателя -->
+            <div class="row mb-4">
+                <div class="col-md-12">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3><i class="fas fa-book"></i> Курсы преподавателя</h3>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                {% for course in teacher.courses %}
+                                <div class="col-md-6 mb-3">
+                                    <div class="card course-card {% if course.completed %}completed{% else %}not-completed{% endif %}">
+                                        <div class="card-body">
+                                            <div class="d-flex justify-content-between align-items-start">
+                                                <h5 class="card-title">{{ course.name }}</h5>
+                                                {% if course.completed %}
+                                                    <span class="badge bg-success"><i class="fas fa-check"></i> Пройден</span>
+                                                {% else %}
+                                                    <span class="badge bg-danger"><i class="fas fa-times"></i> Не пройден</span>
+                                                {% endif %}
+                                            </div>
+                                            <p class="card-text">{{ course.description[:200] }}{% if course.description|length > 200 %}...{% endif %}</p>
+                                            <div class="mt-2">
+                                                <small class="text-muted">ID курса: {{ course.id }}</small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Стратегия университета -->
+            <div class="row mb-4">
+                <div class="col-md-12">
+                    <div class="card">
+                        <div class="card-header bg-warning text-dark">
+                            <h3><i class="fas fa-bullseye"></i> Стратегия университета</h3>
+                        </div>
+                        <div class="card-body">
+                            <h5>{{ strategy.university }} - {{ strategy.strategy_name }}</h5>
+                            <div class="mt-3">
+                                <div id="strategySummary" style="background: #f8f9fa; padding: 15px; border-radius: 5px;">
+                                    <p class="text-muted">Загрузка анализа стратегии...</p>
+                                    <div class="text-center">
+                                        <button class="btn btn-outline-primary" onclick="loadStrategySummary()">Загрузить анализ стратегии</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Все доступные курсы -->
+            <div class="row mb-4">
+                <div class="col-md-12">
+                    <div class="card">
+                        <div class="card-header bg-secondary text-white">
+                            <h3><i class="fas fa-list"></i> Все доступные курсы</h3>
+                        </div>
+                        <div class="card-body">
+                            <div id="allCoursesPreview">
+                                <p class="text-muted">Загрузка курсов...</p>
+                                <div class="text-center">
+                                    <button class="btn btn-outline-secondary" onclick="loadAllCourses()">Показать все курсы</button>
+                                </div>
+                            </div>
+                            <div id="allCoursesFull" style="display: none;">
+                                <div class="row" id="coursesContainer">
+                                    <!-- Курсы будут загружены динамически -->
+                                </div>
+                                <div class="text-center mt-3">
+                                    <button class="btn btn-sm btn-outline-secondary" onclick="hideAllCourses()">Скрыть курсы</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Кнопка анализа -->
+            <div class="row mb-4">
+                <div class="col-md-12 text-center">
+                    <button id="analyzeBtn" class="btn btn-primary btn-lg">
+                        <i class="fas fa-brain"></i> Анализировать компетенции с помощью ИИ
+                    </button>
+                    <div class="loading mt-3">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Загрузка...</span>
+                        </div>
+                        <p class="mt-2">Анализируем компетенции...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Результаты анализа -->
+            <div id="analysisResults" class="row" style="display: none;">
+                <div class="col-md-12">
+                    <div class="analysis-section">
+                        <h3><i class="fas fa-robot"></i> Результаты анализа ИИ</h3>
+                        
+                        <!-- Портрет преподавателя -->
+                        <div class="teacher-profile">
+                            <h4 class="text-dark">Портрет преподавателя</h4>
+                            <div id="teacherProfile"></div>
+                        </div>
+
+                        <!-- Недостающие компетенции -->
+                        <div class="mt-4">
+                            <h4>Недостающие компетенции</h4>
+                            <div id="missingCompetencies"></div>
+                        </div>
+
+                        <!-- Рекомендованные курсы -->
+                        <div class="mt-4">
+                            <h4>Рекомендованные курсы</h4>
+                            <div id="recommendedCourses"></div>
+                        </div>
+
+                        <!-- Рекомендации -->
+                        <div class="mt-4">
+                            <h4>Общие рекомендации</h4>
+                            <div id="recommendations"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.getElementById('analyzeBtn').addEventListener('click', function() {
+            const btn = this;
+            const loading = document.querySelector('.loading');
+            const results = document.getElementById('analysisResults');
+            
+            // Показываем индикатор загрузки
+            btn.disabled = true;
+            loading.style.display = 'block';
+            results.style.display = 'none';
+            
+            // Отправляем запрос на анализ
+            fetch('/analyze')
+                .then(response => response.json())
+                .then(data => {
+                    // Скрываем индикатор загрузки
+                    loading.style.display = 'none';
+                    btn.disabled = false;
+                    
+                    if (data.error) {
+                        alert('Ошибка анализа: ' + data.error);
+                        return;
+                    }
+                    
+                    // Отображаем результаты
+                    displayResults(data);
+                    results.style.display = 'block';
+                })
+                .catch(error => {
+                    loading.style.display = 'none';
+                    btn.disabled = false;
+                    alert('Ошибка при выполнении анализа: ' + error);
+                });
+        });
+        
+        function displayResults(data) {
+            // Портрет преподавателя
+            const profileDiv = document.getElementById('teacherProfile');
+            profileDiv.innerHTML = `
+                <div class="text-dark">
+                    <p><strong>Краткое описание:</strong> ${data.teacher_profile.summary}</p>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>Сильные стороны:</h6>
+                            <ul>
+                                ${data.teacher_profile.strengths.map(strength => `<li>${strength}</li>`).join('')}
+                            </ul>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Области для развития:</h6>
+                            <ul>
+                                ${data.teacher_profile.development_areas.map(area => `<li>${area}</li>`).join('')}
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // Недостающие компетенции
+            const missingDiv = document.getElementById('missingCompetencies');
+            missingDiv.innerHTML = data.missing_competencies.map(comp =>
+                `<span class="badge bg-danger me-2 mb-2">${comp}</span>`
+            ).join('');
+            
+            // Рекомендованные курсы
+            const coursesDiv = document.getElementById('recommendedCourses');
+            if (data.recommended_courses && data.recommended_courses.length > 0) {
+                coursesDiv.innerHTML = `
+                    <div class="row">
+                        ${data.recommended_courses.map(course => `
+                            <div class="col-md-6 mb-3">
+                                <div class="card border-success">
+                                    <div class="card-body">
+                                        <h6 class="card-title text-success">${course.name}</h6>
+                                        <p class="card-text small">${course.description}</p>
+                                        ${course.reason ? `<div class="alert alert-info small mb-0"><strong>Почему рекомендуется:</strong> ${course.reason}</div>` : ''}
+                                    </div>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            } else {
+                coursesDiv.innerHTML = '<p class="text-muted">Рекомендованные курсы не найдены</p>';
+            }
+            
+            // Рекомендации
+            const recommendationsDiv = document.getElementById('recommendations');
+            if (data.recommendations && data.recommendations.length > 0) {
+                recommendationsDiv.innerHTML = `
+                    <ul class="list-unstyled">
+                        ${data.recommendations.map(rec => `<li class="mb-2"><i class="fas fa-lightbulb text-warning"></i> ${rec}</li>`).join('')}
+                    </ul>
+                `;
+            } else {
+                recommendationsDiv.innerHTML = '<p class="text-muted">Общие рекомендации не найдены</p>';
+            }
+        }
+        
+        // Функция для загрузки анализа стратегии
+        function loadStrategySummary() {
+            const container = document.getElementById('strategySummary');
+            
+            // Показываем индикатор загрузки
+            container.innerHTML = '<div class="text-center"><div class="spinner-border" role="status"></div><p class="mt-2">Анализируем стратегию...</p></div>';
+            
+            // Загружаем анализ стратегии через API
+            fetch('/api/strategy-summary')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.error) {
+                        container.innerHTML = '<div class="alert alert-danger">Ошибка: ' + data.error + '</div>';
+                        return;
+                    }
+                    
+                    let summaryHtml = `
+                        <div>
+                            <h6>Краткое описание стратегии:</h6>
+                            <p>${data.summary}</p>
+                            <h6>Ключевые компетенции для развития:</h6>
+                            <div class="mt-2">
+                                ${data.key_competencies.map(comp =>
+                                    `<span class="badge bg-primary me-2 mb-2">${comp}</span>`
+                                ).join('')}
+                            </div>
+                        </div>
+                    `;
+                    container.innerHTML = summaryHtml;
+                })
+                .catch(error => {
+                    container.innerHTML = '<div class="alert alert-danger">Ошибка загрузки анализа стратегии: ' + error + '</div>';
+                });
+        }
+        
+        // Функции для управления отображением курсов
+        function loadAllCourses() {
+            const container = document.getElementById('coursesContainer');
+            const preview = document.getElementById('allCoursesPreview');
+            const full = document.getElementById('allCoursesFull');
+            
+            // Показываем индикатор загрузки
+            container.innerHTML = '<div class="col-12 text-center"><div class="spinner-border" role="status"></div><p class="mt-2">Загружаем курсы...</p></div>';
+            full.style.display = 'block';
+            preview.style.display = 'none';
+            
+            // Загружаем курсы через API
+            fetch('/api/courses')
+                .then(response => response.json())
+                .then(courses => {
+                    let coursesHtml = '';
+                    Object.values(courses).forEach(course => {
+                        coursesHtml += `
+                            <div class="col-md-6 mb-3">
+                                <div class="card h-100">
+                                    <div class="card-body">
+                                        <h6 class="card-title">${course.name}</h6>
+                                        <p class="card-text small">${course.description}</p>
+                                        <div class="mt-2">
+                                            <small class="text-muted">ID: ${course.id}</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    container.innerHTML = coursesHtml;
+                })
+                .catch(error => {
+                    container.innerHTML = '<div class="col-12"><div class="alert alert-danger">Ошибка загрузки курсов: ' + error + '</div></div>';
+                });
+        }
+        
+        function hideAllCourses() {
+            document.getElementById('allCoursesPreview').style.display = 'block';
+            document.getElementById('allCoursesFull').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
